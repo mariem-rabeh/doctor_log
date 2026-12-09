@@ -8,18 +8,14 @@ Chaque test tourne dans une transaction annulée à la fin : la base n'est pas m
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.autogenerate import compare_metadata
-from alembic.config import Config
 from alembic.migration import MigrationContext
-from sqlalchemy import Engine, create_engine, delete, text
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy import Engine, delete, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.config import get_settings
 from app.db import Base, Incident, IncidentSource
 from app.db.repository import (
     MAX_PAGE_SIZE,
@@ -33,26 +29,13 @@ from app.db.repository import (
 from app.schemas.diagnosis import DiagnosisReport
 from app.schemas.enums import AgentName, AgentStatus, Conclusion, IncidentStatus
 
-BACKEND = Path(__file__).resolve().parents[1]
 START = datetime(2026, 11, 18, 10, 0, tzinfo=UTC)
 END = START + timedelta(minutes=30)
 
 
-@pytest.fixture(scope="module")
-def engine() -> Iterator[Engine]:
-    url = get_settings().database_url
-    # connect_timeout : sans lui, une base absente bloque chaque test plusieurs minutes.
-    engine = create_engine(url, connect_args={"connect_timeout": 2})
-    try:
-        engine.connect().close()
-    except OperationalError:
-        pytest.skip("PostgreSQL non disponible (docker compose -f docker-compose.dev.yml up -d)")
-    config = Config(str(BACKEND / "alembic.ini"))
-    config.set_main_option("sqlalchemy.url", url)
-    config.attributes["configure_logger"] = False
-    command.upgrade(config, "head")  # teste aussi la migration
-    yield engine
-    engine.dispose()
+@pytest.fixture
+def engine(pg_engine: Engine) -> Engine:
+    return pg_engine  # base migrée par tests/conftest.py
 
 
 @pytest.fixture

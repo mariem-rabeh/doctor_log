@@ -13,12 +13,9 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.api import incidents as api
-from app.config import get_settings
 from app.db import repository as real_repo
 from app.db.models import Incident, IncidentSource
 from app.db.session import get_db
@@ -227,16 +224,9 @@ def test_cors_allows_the_frontend_origin_only(client: TestClient) -> None:
 # --- Contre un vrai PostgreSQL -----------------------------------------------------------------
 
 
-@pytest.fixture(scope="module")
-def pg_session_factory() -> Iterator[Any]:
-    # connect_timeout : sans lui, une base absente bloque chaque test plusieurs minutes.
-    engine = create_engine(get_settings().database_url, connect_args={"connect_timeout": 2})
-    try:
-        engine.connect().close()
-    except OperationalError:
-        pytest.skip("PostgreSQL non disponible (docker compose -f docker-compose.dev.yml up -d)")
-    yield engine
-    engine.dispose()
+@pytest.fixture
+def pg_session_factory(pg_engine: Any) -> Any:
+    return pg_engine  # base migrée par tests/conftest.py
 
 
 @pytest.fixture
