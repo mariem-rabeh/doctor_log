@@ -10,8 +10,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, create_engine
-from sqlalchemy.exc import OperationalError
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from app.agents.log_agent import LogInterpretation
@@ -20,21 +19,14 @@ from app.agents.rca_agent import RcaAnswer
 from app.agents.trace_agent import TraceInterpretation
 from app.agents.verification_agent import Judgment
 from app.api import analysis
-from app.config import get_settings
 from app.db.session import get_db
 from app.main import app
 from app.services.llm.fake import FakeLLM
 
 
-@pytest.fixture(scope="module")
-def engine() -> Iterator[Engine]:
-    engine = create_engine(get_settings().database_url, connect_args={"connect_timeout": 2})
-    try:
-        engine.connect().close()
-    except OperationalError:
-        pytest.skip("PostgreSQL non disponible")
-    yield engine
-    engine.dispose()
+@pytest.fixture
+def engine(pg_engine: Engine) -> Engine:
+    return pg_engine  # base migrée par tests/conftest.py
 
 
 @pytest.fixture
